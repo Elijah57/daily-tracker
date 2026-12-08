@@ -59,10 +59,21 @@ CREATE TABLE IF NOT EXISTS notes (
   UNIQUE(user_id, date)
 );
 
+CREATE TABLE IF NOT EXISTS expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  category TEXT,
+  note TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_completions_user_date ON completions(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id);
 CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id);
 CREATE INDEX IF NOT EXISTS idx_notes_user_date ON notes(user_id, date);
+CREATE INDEX IF NOT EXISTS idx_expenses_user_date ON expenses(user_id, date);
 `;
 
 // Determine the DB source: Turso cloud (TURSO_DATABASE_URL) or local file.

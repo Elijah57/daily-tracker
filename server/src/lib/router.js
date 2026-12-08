@@ -18,6 +18,11 @@ import {
   getHistory,
   listNotes,
   putNote,
+  listExpenses,
+  createExpense,
+  patchExpense,
+  deleteExpense,
+  expenseSummary,
   getStats,
   listUsers,
   listFriends,
@@ -80,6 +85,14 @@ export async function route({ method, path, query = {}, body = {}, headers = {} 
     case 'notes':
       if (method === 'GET' && !r2) return await listNotes(req);
       if (r2 && method === 'PUT') return await putNote(req, r2);
+      break;
+
+    case 'expenses':
+      if (method === 'GET' && r2 === 'summary') return await expenseSummary(req);
+      if (method === 'GET' && !r2) return await listExpenses(req, query);
+      if (method === 'POST' && !r2) return await createExpense(req);
+      if (method === 'PATCH' && r2) return await patchExpense(req, Number(r2));
+      if (method === 'DELETE' && r2) return await deleteExpense(req, Number(r2));
       break;
 
     case 'stats':

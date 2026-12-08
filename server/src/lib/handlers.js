@@ -466,6 +466,182 @@ export async function putNote(req, date) {
 }
 
 // ---------------------------------------------------------------------------
+// Expenses (money tracker)
+// ---------------------------------------------------------------------------
+// Amounts are stored as integer cents to avoid floating-point rounding errors.
+// The client converts its Naira input to cents before sending.
+function normalizeAmount(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const cents = Math.round(n);
+  if (cents < 0) return null;
+  return cents;
+}
+
+function normalizeCategory(category) {
+  const c = String(category || '').trim().slice(0, 40);
+  return c || null;
+}
+
+function normalizeExpenseNote(note) {
+  const n = String(note || '').trim().slice(0, 280);
+  return n || null;
+}
+
+const EXPENSE_COLUMNS = 'id, date, amount, category, note, created_at';
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function listExpenses(req, query) {
+  const auth = verifyAuth(req);
+  if (auth.error) return json(401, { error: auth.error });
+  const { from, to, days } = query || {};
+
+  let sql = `SELECT ${EXPENSE_COLUMNS} FROM expenses WHERE user_id = ?`;
+  const params = [auth.user.id];
+  if (from) {
+    sql += ' AND date >= ?';
+    params.push(from);
+  }
+  if (to) {
+    sql += ' AND date <= ?';
+    params.push(to);
+  }
+  if (!from && !to && days) {
+    const n = Math.min(Math.max(parseInt(days, 10) || 0, 1), 365);
+    sql += ' AND date >= ?';
+    params.push(addDays(isoDate(), -(n - 1)));
+  }
+  sql += ' ORDER BY date DESC, id DESC LIMIT 2000';
+
+  return ok(await db.all(sql, params));
+}
+
+export async function createExpense(req) {
+  const auth = verifyAuth(req);
+  if (auth.error) return json(401, { error: auth.error });
+  const { amount, category, note, date } = req.body || {};
+  const cents = normalizeAmount(amount);
+  if (cents === null || cents <= 0) return json(400, { error: 'A valid amount is required' });
+  const d = date || isoDate();
+  if (!DATE_RE.test(String(d))) return json(400, { error: 'Invalid date' });
+
+  const info = await db.run(
+    'INSERT INTO expenses (user_id, date, amount, category, note) VALUES (?, ?, ?, ?, ?)',
+    [auth.user.id, d, cents, normalizeCategory(category), normalizeExpenseNote(note)]
+  );
+  const row = await db.get(`SELECT ${EXPENSE_COLUMNS} FROM expenses WHERE id = ?`, [info.lastInsertRowid]);
+  return json(201, row);
+}
+
+export async function patchExpense(req, id) {
+  const auth = verifyAuth(req);
+  if (auth.error) return json(401, { error: auth.error });
+  const existing = await db.get('SELECT id FROM expenses WHERE id = ? AND user_id = ?', [id, auth.user.id]);
+  if (!existing) return json(404, { error: 'Expense not found' });
+
+  const { amount, category, note, date } = req.body || {};
+  const fields = [];
+  const values = [];
+  if (amount !== undefined) {
+    const cents = normalizeAmount(amount);
+    if (cents === null || cents <= 0) return json(400, { error: 'A valid amount is required' });
+    fields.push('amount = ?');
+    values.push(cents);
+  }
+  if (category !== undefined) { fields.push('category = ?'); values.push(normalizeCategory(category)); }
+  if (note !== undefined) { fields.push('note = ?'); values.push(normalizeExpenseNote(note)); }
+  if (date !== undefined) {
+    if (!DATE_RE.test(String(date))) return json(400, { error: 'Invalid date' });
+    fields.push('date = ?');
+    values.push(date);
+  }
+  if (fields.length) {
+    values.push(id, auth.user.id);
+    await db.run(`UPDATE expenses SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`, values);
+  }
+  const row = await db.get(`SELECT ${EXPENSE_COLUMNS} FROM expenses WHERE id = ?`, [id]);
+  return ok(row);
+}
+
+export async function deleteExpense(req, id) {
+  const auth = verifyAuth(req);
+  if (auth.error) return json(401, { error: auth.error });
+  const info = await db.run('DELETE FROM expenses WHERE id = ? AND user_id = ?', [id, auth.user.id]);
+  if (info.changes === 0) return json(404, { error: 'Expense not found' });
+  return ok({ ok: true });
+}
+
+export async function expenseSummary(req) {
+  const auth = verifyAuth(req);
+  if (auth.error) return json(401, { error: auth.error });
+
+  const today = isoDate();
+  const rows = await db.all('SELECT date, amount, category FROM expenses WHERE user_id = ?', [auth.user.id]);
+
+  const byDate = new Map();
+  const byCat = new Map();
+  let allTime = 0;
+  for (const r of rows) {
+    allTime += r.amount;
+    byDate.set(r.date, (byDate.get(r.date) || 0) + r.amount);
+    const cat = r.category || 'Uncategorized';
+    const c = byCat.get(cat) || { category: cat, total: 0, count: 0 };
+    c.total += r.amount;
+    c.count += 1;
+    byCat.set(cat, c);
+  }
+
+  const dow = new Date(today + 'T00:00:00').getDay();
+  const weekStart = addDays(today, -dow);
+  let weekTotal = 0;
+  for (let i = 0; i <= dow; i++) weekTotal += byDate.get(addDays(weekStart, i)) || 0;
+
+  const monthPrefix = today.slice(0, 7);
+  let monthTotal = 0;
+  for (const [date, total] of byDate) if (date.slice(0, 7) === monthPrefix) monthTotal += total;
+
+  const last30 = [];
+  let last30Total = 0;
+  for (let i = 29; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const total = byDate.get(d) || 0;
+    last30.push({ date: d, total });
+    last30Total += total;
+  }
+
+  const byWeek = [];
+  for (let w = 11; w >= 0; w--) {
+    const start = addDays(weekStart, -7 * w);
+    let total = 0;
+    for (let d = 0; d < 7; d++) total += byDate.get(addDays(start, d)) || 0;
+    byWeek.push({ start, total });
+  }
+
+  const byMonth = [];
+  const base = new Date(today + 'T00:00:00');
+  for (let m = 5; m >= 0; m--) {
+    const dt = new Date(base.getFullYear(), base.getMonth() - m, 1);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    let total = 0;
+    for (const [date, t] of byDate) if (date.slice(0, 7) === key) total += t;
+    byMonth.push({ month: key, total });
+  }
+
+  return ok({
+    today: byDate.get(today) || 0,
+    week: weekTotal,
+    month: monthTotal,
+    allTime,
+    count: rows.length,
+    avgPerDay: Math.round(last30Total / 30),
+    last30,
+    byWeek,
+    byMonth,
+    byCategory: [...byCat.values()].sort((a, b) => b.total - a.total),
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Stats
 // ---------------------------------------------------------------------------
 async function dueTaskIdsForDate(userId, date) {
