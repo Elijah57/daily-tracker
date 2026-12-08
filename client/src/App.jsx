@@ -5,6 +5,7 @@ import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import History from './pages/History.jsx';
 import Notes from './pages/Notes.jsx';
+import Finance from './pages/Finance.jsx';
 import Friends from './pages/Friends.jsx';
 import Nav from './components/Nav.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -61,6 +62,15 @@ export default function App() {
             <Protected>
               <Nav />
               <Notes />
+            </Protected>
+          }
+        />
+        <Route
+          path="/finance"
+          element={
+            <Protected>
+              <Nav />
+              <Finance />
             </Protected>
           }
         />

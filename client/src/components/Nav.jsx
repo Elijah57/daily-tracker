@@ -31,6 +31,9 @@ export default function Nav() {
           <NavLink to="/notes" className={({ isActive }) => (isActive ? 'active' : '')}>
             Notes
           </NavLink>
+          <NavLink to="/finance" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Money
+          </NavLink>
           <NavLink to="/friends" className={({ isActive }) => (isActive ? 'active' : '')}>
             Friends
           </NavLink>

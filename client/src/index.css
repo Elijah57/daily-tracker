@@ -1128,6 +1128,138 @@ textarea {
   word-break: break-word;
 }
 
+/* ---------- Finance / money tracker ---------- */
+.expense-form {
+  display: grid;
+  grid-template-columns: 140px 150px 1fr 150px auto;
+  gap: 10px;
+  align-items: stretch;
+}
+.expense-form input {
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+}
+.expense-form input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+.expense-form .btn {
+  justify-content: center;
+}
+
+.chart-bar.expense {
+  background: var(--accent-2);
+}
+
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cat-row:last-child {
+  border-bottom: none;
+}
+.cat-name {
+  width: 96px;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cat-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-matte);
+  overflow: hidden;
+}
+.cat-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-3);
+}
+.cat-fill.gold {
+  background: var(--accent-2);
+}
+.cat-total {
+  min-width: 88px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.expense-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+}
+.expense-item:hover {
+  background: var(--surface-matte);
+}
+.expense-cat {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-matte);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.expense-item:hover .expense-cat {
+  background: var(--surface-2);
+}
+.expense-note {
+  font-size: 13px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.expense-amount {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.expense-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .expense-form {
+    grid-template-columns: 1fr;
+  }
+  .expense-item {
+    flex-wrap: wrap;
+  }
+  .expense-amount {
+    margin-left: 0;
+  }
+  .expense-actions {
+    margin-left: auto;
+  }
+  .cat-name {
+    width: 76px;
+  }
+}
+
 @media (max-width: 640px) {
   .page {
     padding: 16px 14px 48px;
